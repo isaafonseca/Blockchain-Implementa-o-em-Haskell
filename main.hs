@@ -220,3 +220,17 @@ describeError (BadIndex i)      = "bloco " ++ show i ++ ": índice fora de sequ�
 describeError (BrokenLink i)    = "bloco " ++ show i ++ ": elo quebrado (previousHash não confere)"
 describeError (BadHash i)       = "bloco " ++ show i ++ ": hash não confere com o conteúdo"
 describeError (BadDifficulty i) = "bloco " ++ show i ++ ": prova de trabalho inválida"
+
+type Balances = Map.Map String Int
+
+applyTx :: Balances -> Transaction -> Balances
+applyTx m (Transaction s r a) =
+  Map.insertWith (+) r a (Map.insertWith (+) s (negate a) m)
+
+computeBalances :: Blockchain -> Balances
+computeBalances = foldl' applyTx Map.empty . concatMap transactions
+
+overdrawn :: Blockchain -> [String]
+overdrawn chain =
+  [ n | (n, v) <- Map.toList (computeBalances chain), n /= systemAccount, v < 0 ]
+  
