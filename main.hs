@@ -154,3 +154,22 @@ zeroHash = replicate 64 '0'
 
 genesisBlock :: Int -> Block
 genesisBlock d = mineBlock d (Block 0 0 [] zeroHash 0 "")
+
+newBlockchain :: Int -> Blockchain
+newBlockchain d = [genesisBlock d]
+
+latestBlock :: Blockchain -> Block
+latestBlock = last
+
+addBlock :: Int -> Int -> [Transaction] -> Blockchain -> Blockchain
+addBlock d ts txs chain = chain ++ [mineBlock d newBlock]
+  where
+    prev     = latestBlock chain
+    newBlock = Block (index prev + 1) ts txs (blockHash prev) 0 ""
+
+sampleChain :: Int -> Blockchain
+sampleChain d =
+    addBlock d 3 [Transaction "Bruno" "Carla" 10]
+  . addBlock d 2 [Transaction "Alice" "Bruno" 25, Transaction "Alice" "Carla" 5]
+  . addBlock d 1 [Transaction systemAccount "Alice" 100]
+  $ newBlockchain d
