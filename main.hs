@@ -173,3 +173,29 @@ sampleChain d =
   . addBlock d 2 [Transaction "Alice" "Bruno" 25, Transaction "Alice" "Carla" 5]
   . addBlock d 1 [Transaction systemAccount "Alice" 100]
   $ newBlockchain d
+
+data ValidationError
+  = BadGenesis
+  | BadIndex Int
+  | BrokenLink Int
+  | BadHash Int
+  | BadDifficulty Int
+  deriving (Show, Eq)
+
+validateBlock :: Int -> Block -> Block -> [ValidationError]
+validateBlock d prev cur =
+     [ BadIndex i      | index cur /= index prev + 1 ]
+  ++ [ BrokenLink i    | previousHash cur /= blockHash prev ]
+  ++ [ BadHash i       | blockHash cur /= calculateHash cur ]
+  ++ [ BadDifficulty i | not (meetsDifficulty d (blockHash cur)) ]
+  where i = index cur
+
+validateChain :: Int -> Blockchain -> [ValidationError]
+validateChain _ []             = [BadGenesis]
+validateChain d chain@(g : rest) =
+     [ BadGenesis | index g /= 0 || previousHash g /= zeroHash ]
+  ++ [ BadHash 0  | blockHash g /= calculateHash g ]
+  ++ concat (zipWith (validateBlock d) chain rest)
+
+isValidChain :: Int -> Blockchain -> Bool
+isValidChain d = null . validateChain d
