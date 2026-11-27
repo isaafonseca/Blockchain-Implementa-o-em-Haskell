@@ -82,3 +82,38 @@ chunksOf n xs = let (a, b) = splitAt n xs in a : chunksOf n b
 bytesToWords :: [Word8] -> [Word32]
 bytesToWords = map toWord . chunksOf 4
   where toWord = foldl' (\acc b -> shiftL acc 8 .|. fromIntegral b) 0
+
+sigma0, sigma1, bigSigma0, bigSigma1 :: Word32 -> Word32
+sigma0    x = rotateR x 7  `xor` rotateR x 18 `xor` shiftR x 3
+sigma1    x = rotateR x 17 `xor` rotateR x 19 `xor` shiftR x 10
+bigSigma0 x = rotateR x 2  `xor` rotateR x 13 `xor` rotateR x 22
+bigSigma1 x = rotateR x 6  `xor` rotateR x 11 `xor` rotateR x 25
+
+ch, maj :: Word32 -> Word32 -> Word32 -> Word32
+ch  x y z = (x .&. y) `xor` (complement x .&. z)
+maj x y z = (x .&. y) `xor` (x .&. z) `xor` (y .&. z)
+
+schedule :: [Word32] -> [Word32]
+schedule w16 = ws
+  where
+    ws = w16 ++ [ sigma1 (ws !! (i - 2)) + ws !! (i - 7)
+                  + sigma0 (ws !! (i - 15)) + ws !! (i - 16)
+                | i <- [16 .. 63] ]
+
+compress :: [Word32] -> [Word32] -> [Word32]
+compress hs chunk = zipWith (+) hs (foldl' step hs (zip sha256K (schedule chunk)))
+  where
+    step [a, b, c, d, e, f, g, h] (k, w) =
+      let t1 = h + bigSigma1 e + ch e f g + k + w
+          t2 = bigSigma0 a + maj a b c
+      in [t1 + t2, a, b, c, d + t1, e, f, g]
+    step s _ = s
+
+toHex32 :: Word32 -> String
+toHex32 w = let s = showHex w "" in replicate (8 - length s) '0' ++ s
+
+sha256 :: String -> String
+sha256 msg = concatMap toHex32 final
+  where
+    blocks = chunksOf 16 (bytesToWords (padMessage (stringToBytes msg)))
+    final  = foldl' compress sha256H0 blocks
