@@ -199,3 +199,24 @@ validateChain d chain@(g : rest) =
 
 isValidChain :: Int -> Blockchain -> Bool
 isValidChain d = null . validateChain d
+
+tamperTransaction :: Int -> Int -> Blockchain -> Blockchain
+tamperTransaction i newAmount = map tamper
+  where
+    tamper b
+      | index b == i, (t : ts) <- transactions b =
+          b { transactions = t { amount = newAmount } : ts }
+      | otherwise = b
+
+rehashBlock :: Int -> Blockchain -> Blockchain
+rehashBlock i = map fix
+  where
+    fix b | index b == i = b { blockHash = calculateHash b }
+          | otherwise    = b
+
+describeError :: ValidationError -> String
+describeError BadGenesis        = "bloco gênesis inválido"
+describeError (BadIndex i)      = "bloco " ++ show i ++ ": índice fora de sequência"
+describeError (BrokenLink i)    = "bloco " ++ show i ++ ": elo quebrado (previousHash não confere)"
+describeError (BadHash i)       = "bloco " ++ show i ++ ": hash não confere com o conteúdo"
+describeError (BadDifficulty i) = "bloco " ++ show i ++ ": prova de trabalho inválida"
