@@ -117,3 +117,18 @@ sha256 msg = concatMap toHex32 final
   where
     blocks = chunksOf 16 (bytesToWords (padMessage (stringToBytes msg)))
     final  = foldl' compress sha256H0 blocks
+
+txToString :: Transaction -> String
+txToString (Transaction s r a) = s ++ "->" ++ r ++ ":" ++ show a
+
+blockPayload :: Block -> String
+blockPayload b = intercalate "|"
+  [ show (index b)
+  , show (timestamp b)
+  , intercalate ";" (map txToString (transactions b))
+  , previousHash b
+  , show (nonce b)
+  ]
+
+calculateHash :: Block -> String
+calculateHash = sha256 . blockPayload
