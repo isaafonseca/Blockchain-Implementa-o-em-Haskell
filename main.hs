@@ -234,3 +234,50 @@ overdrawn :: Blockchain -> [String]
 overdrawn chain =
   [ n | (n, v) <- Map.toList (computeBalances chain), n /= systemAccount, v < 0 ]
   
+showBlock :: Block -> String
+showBlock b = unlines
+  [ "  Bloco #" ++ show (index b)
+  , "    transações   : " ++ (if null (transactions b) then "(nenhuma)"
+                              else intercalate ", " (map txToString (transactions b)))
+  , "    previousHash : " ++ take 16 (previousHash b) ++ "..."
+  , "    nonce        : " ++ show (nonce b)
+  , "    hash         : " ++ take 16 (blockHash b) ++ "..."
+  ]
+
+showChain :: Blockchain -> String
+showChain = concatMap showBlock
+
+report :: Int -> Blockchain -> IO ()
+report d chain = case validateChain d chain of
+  [] -> putStrLn "  Resultado: cadeia VÁLIDA."
+  es -> do
+    putStrLn "  Resultado: cadeia INVÁLIDA."
+    mapM_ (putStrLn . ("   - " ++) . describeError) es
+
+
+main :: IO ()
+main = do
+  hSetEncoding stdout utf8
+  putStrLn "=== Blockchain simplificada em Haskell ==="
+  putStrLn $ "SHA-256(\"abc\") = " ++ sha256 "abc"
+  putStrLn $ "Dificuldade (zeros iniciais): " ++ show difficulty
+
+  putStrLn "\n--- 1. Cadeia minerada ---"
+  let chain = sampleChain difficulty
+  putStr (showChain chain)
+
+  putStrLn "\n--- 2. Validação da cadeia original ---"
+  report difficulty chain
+
+  putStrLn "\n--- 3. Saldos ---"
+  mapM_ (\(n, v) -> putStrLn ("  " ++ n ++ ": " ++ show v)) (Map.toList (computeBalances chain))
+  putStrLn $ "  Saldos negativos (exceto SISTEMA): " ++ show (overdrawn chain)
+
+  putStrLn "\n--- 4. Adulteração: bloco 2 passa a transferir 9999 ---"
+  let tampered = tamperTransaction 2 9999 chain
+  report difficulty tampered
+
+  putStrLn "\n--- 5. O atacante recalcula o hash do bloco 2 ---"
+  report difficulty (rehashBlock 2 tampered)
+  putStrLn "  (o elo com o bloco 3 continua quebrado: seria preciso re-minerar"
+  putStrLn "   todos os blocos seguintes)"
