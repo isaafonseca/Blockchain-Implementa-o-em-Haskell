@@ -132,3 +132,25 @@ blockPayload b = intercalate "|"
 
 calculateHash :: Block -> String
 calculateHash = sha256 . blockPayload
+
+difficulty :: Int
+difficulty = 3
+
+meetsDifficulty :: Int -> String -> Bool
+meetsDifficulty d h = replicate d '0' `isPrefixOf` h
+
+mineBlock :: Int -> Block -> Block
+mineBlock d b = go 0
+  where
+    go n =
+      let candidate = b { nonce = n }
+          h         = calculateHash candidate
+      in if meetsDifficulty d h
+           then candidate { blockHash = h }
+           else go (n + 1)
+
+zeroHash :: String
+zeroHash = replicate 64 '0'
+
+genesisBlock :: Int -> Block
+genesisBlock d = mineBlock d (Block 0 0 [] zeroHash 0 "")
